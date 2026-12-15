@@ -41,8 +41,11 @@ def build_flipbook(publish=False):
     repo_dir = Path(REPO_DIR).resolve()
     pdf_path = repo_dir / "pdf" / PDF_FILE
     target_dir = (repo_dir / BOOK_SLUG).resolve()
+    pages_dir = (repo_dir / "docs" / "pages").resolve()
     if target_dir == repo_dir or repo_dir not in target_dir.parents:
         raise ValueError("BOOK_SLUG must point to a subdirectory inside REPO_DIR")
+    if target_dir == pages_dir or target_dir in pages_dir.parents or pages_dir in target_dir.parents:
+        raise ValueError("BOOK_SLUG must not overlap docs/pages")
     if not pdf_path.is_file():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
     if publish and not GITHUB_PAGES_BASE:
@@ -56,8 +59,11 @@ def build_flipbook(publish=False):
 
     if target_dir.exists():
         shutil.rmtree(target_dir)
-    pages_dir = target_dir / "pages"
+    target_dir.mkdir(parents=True, exist_ok=True)
     pages_dir.mkdir(parents=True, exist_ok=True)
+    for existing_page in pages_dir.glob("page_*.jpg"):
+        if existing_page.stem[5:].isdigit():
+            existing_page.unlink()
 
     # 1. Parallel rendering across CPU cores
     print(f"Rendering {total_pages} pages in parallel...")
@@ -68,12 +74,17 @@ def build_flipbook(publish=False):
         list(executor.map(render_page, range(total_pages)))
 
     # 2. Generate index.html with valid CDN URL & fast image loading
+    image_base = (
+        f"{GITHUB_PAGES_BASE.rstrip('/')}/docs/pages"
+        if GITHUB_PAGES_BASE
+        else Path(os.path.relpath(pages_dir, target_dir)).as_posix()
+    )
     page_divs = []
     for i in range(total_pages):
         density = 'data-density="hard"' if i in (0, total_pages - 1) else ""
         decoding = 'decoding="sync"' if i < 4 else 'decoding="async"'
         page_divs.append(
-            f'<div class="page" {density}><img src="pages/page_{i+1:03d}.jpg" {decoding} alt="Page {i+1}"/></div>'
+            f'<div class="page" {density}><img src="{image_base}/page_{i+1:03d}.jpg" {decoding} alt="Page {i+1}"/></div>'
         )
 
     html_content = f"""<!DOCTYPE html>
@@ -82,8 +93,8 @@ def build_flipbook(publish=False):
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Teamgeist – Flipbook</title>
-<link rel="preload" as="image" href="pages/page_001.jpg">
-<link rel="preload" as="image" href="pages/page_002.jpg">
+<link rel="preload" as="image" href="{image_base}/page_001.jpg">
+<link rel="preload" as="image" href="{image_base}/page_002.jpg">
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{ background: #2c2c2c; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; height: 100dvh; overflow: hidden; font-family: sans-serif; }}
@@ -138,7 +149,18 @@ def build_flipbook(publish=False):
     if publish:
         # 3. Direct upload to GitHub repo
         print("Pushing to GitHub...")
-        subprocess.run(["git", "-C", str(repo_dir), "add", str(target_dir.relative_to(repo_dir))], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo_dir),
+                "add",
+                "--",
+                str(target_dir.relative_to(repo_dir)),
+                str(pages_dir.relative_to(repo_dir)),
+            ],
+            check=True,
+        )
         subprocess.run(
             ["git", "-C", str(repo_dir), "commit", "-m", f"Update flipbook: {BOOK_SLUG}"],
             check=True,

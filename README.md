@@ -40,7 +40,7 @@ With the virtual environment active and `.env` configured, generate the flipbook
 python code/create_flipbook.py
 ```
 
-The generated site will be in the directory specified by `BOOK_SLUG` (by default, `output/latest`). Each run deletes and recreates that output directory, so do not point `BOOK_SLUG` at a directory containing files you need to keep.
+The generated HTML will be in the directory specified by `BOOK_SLUG` (by default, `output/latest`). Rendered JPGs are written to `docs/pages/`, separately from the HTML. Each run deletes and recreates the `BOOK_SLUG` output directory and replaces generated `page_*.jpg` files in `docs/pages/`.
 
 To preview it locally, start a web server from the repository root:
 
@@ -62,4 +62,6 @@ To publish the generated output with Git:
    python code/create_flipbook.py --publish
    ```
 
-The script generates the flipbook, stages the `BOOK_SLUG` directory, creates a commit, and pushes the current branch. It then copies an iframe snippet for embedding the published flipbook to the clipboard. Ensure GitHub Pages is enabled for the repository and that the generated path is included in the published site.
+The script generates the flipbook, stages the `BOOK_SLUG` directory and `docs/pages/`, creates a commit, and pushes the current branch. It then copies an iframe snippet for embedding the published flipbook to the clipboard. Ensure the GitHub Pages deployment includes both directories, and set `GITHUB_PAGES_BASE` to the root URL of the published site (for example `https://your-user.github.io/your-repository`).
+
+When `GITHUB_PAGES_BASE` is set, generated HTML references images at `{GITHUB_PAGES_BASE}/docs/pages/page_NNN.jpg`, so it works even when the HTML is served from a different location. Without that setting, it uses relative paths to `docs/pages/` for local preview. The JPG files are hosted by GitHub Pages rather than embedded in the HTML.
