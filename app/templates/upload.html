@@ -19,9 +19,20 @@
     {% endif %}
 
     {% if result_url %}
-      <p class="message success" role="status">
-        Flipbook published. <a href="{{ result_url }}">Open flipbook</a>
-      </p>
+      <section class="publish-result" aria-labelledby="publish-result-title">
+        <p class="message success" role="status" id="publish-result-title">
+          Flipbook published. <a href="{{ result_url }}">Open flipbook</a>
+        </p>
+        <p class="deploy-note">
+          GitHub Pages may take a few minutes to deploy. If the link initially shows a 404, wait briefly and refresh.
+        </p>
+        <div class="field">
+          <label for="embed-html">HTML to embed this flipbook</label>
+          <textarea id="embed-html" rows="4" readonly>{{ embed_html }}</textarea>
+          <button id="copy-html" type="button">Copy HTML</button>
+          <small id="copy-status" aria-live="polite">You can also select and copy the HTML above.</small>
+        </div>
+      </section>
     {% endif %}
 
     <form method="post" action="{{ url_for('main.upload') }}" enctype="multipart/form-data">
@@ -40,5 +51,6 @@
 
     <footer>Uploads are validated and published as separate flipbooks.</footer>
   </main>
+  <script src="{{ url_for('static', filename='js/copy.js') }}" defer></script>
 </body>
 </html>

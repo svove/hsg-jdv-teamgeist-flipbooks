@@ -18,7 +18,7 @@ body {
 }
 
 .panel {
-  width: min(100%, 520px);
+  width: min(100%, 640px);
   padding: 40px;
   border: 1px solid #e1e6eb;
   border-radius: 16px;
@@ -69,7 +69,19 @@ input {
   font: inherit;
 }
 
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd4dd;
+  border-radius: 8px;
+  background: #f8fafb;
+  color: inherit;
+  font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
 input:focus-visible,
+textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 3px solid #91bde5;
@@ -116,6 +128,12 @@ button:hover {
 .success {
   background: #eaf7ef;
   color: #205b35;
+}
+
+.deploy-note {
+  color: #5b6875;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .message a {

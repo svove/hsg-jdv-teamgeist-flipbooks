@@ -142,6 +142,10 @@ class UploadRouteTests(unittest.TestCase):
 
         result = self.client.get(response.headers["Location"])
         self.assertIn(b"https://example.github.io/flipbooks/output/", result.data)
+        self.assertIn(b'id="embed-html"', result.data)
+        self.assertIn(b"&lt;iframe src=&#34;https://example.github.io/flipbooks/output/", result.data)
+        self.assertIn(b"Copy HTML", result.data)
+        self.assertIn(b"wait briefly and refresh", result.data)
 
 
 if __name__ == "__main__":

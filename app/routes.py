@@ -17,12 +17,13 @@ bp = Blueprint("main", __name__)
 logger = logging.getLogger(__name__)
 
 
-def _render_upload_page(status=200, error=None, result_url=None):
+def _render_upload_page(status=200, error=None, result_url=None, embed_html=None):
     return (
         render_template(
             "upload.html",
             error=error,
             result_url=result_url,
+            embed_html=embed_html,
             max_upload_mb=MAX_UPLOAD_BYTES // (1024 * 1024),
         ),
         status,
@@ -32,7 +33,8 @@ def _render_upload_page(status=200, error=None, result_url=None):
 @bp.get("/")
 def index():
     result_url = session.pop("published_url", None)
-    return _render_upload_page(result_url=result_url)
+    embed_html = session.pop("published_embed_html", None)
+    return _render_upload_page(result_url=result_url, embed_html=embed_html)
 
 
 @bp.post("/upload")
@@ -58,6 +60,11 @@ def upload():
         )
         session.pop("csrf_token", None)
         session["published_url"] = book_url
+        session["published_embed_html"] = (
+            '<div style="position: relative; width: 100%; height: 650px; overflow: hidden;">\n'
+            f'  <iframe src="{book_url}" style="width: 100%; height: 100%; border: none;" allowfullscreen></iframe>\n'
+            "</div>"
+        )
         return redirect(url_for("main.index"))
     except UploadRejected as exc:
         return _render_upload_page(400, str(exc))

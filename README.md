@@ -82,7 +82,7 @@ Set `GITHUB_PAGES_BASE` to the actual HTTPS root URL for this repository's GitHu
 python run.py
 ```
 
-Open `http://127.0.0.1:5000/` and enter the upload token with the PDF. For a production deployment, use a WSGI server such as Waitress behind an HTTPS reverse proxy; do not expose Flask's built-in development server to the internet. For example, with the virtual environment active:
+Open `http://127.0.0.1:5000/` and enter the upload token with the PDF. After publishing, the page shows the flipbook link and a copyable iframe HTML snippet for embedding. GitHub Pages deployment is asynchronous; if the link initially returns 404, wait briefly and refresh. For a production deployment, use a WSGI server such as Waitress behind an HTTPS reverse proxy; do not expose Flask's built-in development server to the internet. For example, with the virtual environment active:
 
 ```sh
 waitress-serve --listen=127.0.0.1:8000 wsgi:app
