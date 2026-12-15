@@ -40,7 +40,7 @@ With the virtual environment active and `.env` configured, generate the flipbook
 python code/create_flipbook.py
 ```
 
-The generated HTML will be in the directory specified by `BOOK_SLUG` (by default, `output/latest`). Rendered JPGs are written to `docs/pages/`, separately from the HTML. Each run deletes and recreates the `BOOK_SLUG` output directory and replaces generated `page_*.jpg` files in `docs/pages/`.
+The generated HTML will be in the directory specified by `BOOK_SLUG` (by default, `output/latest`). Rendered JPGs are written to `docs/pages/`, separately from the HTML. Each run deletes and recreates the `BOOK_SLUG` output directory and replaces generated `page_*.jpg` files in its selected image directory.
 
 To preview it locally, start a web server from the repository root:
 
@@ -64,4 +64,32 @@ To publish the generated output with Git:
 
 The script generates the flipbook, stages the `BOOK_SLUG` directory and `docs/pages/`, creates a commit, and pushes the current branch. It then copies an iframe snippet for embedding the published flipbook to the clipboard. Ensure the GitHub Pages deployment includes both directories, and set `GITHUB_PAGES_BASE` to the root URL of the published site (for example `https://your-user.github.io/your-repository`).
 
-When `GITHUB_PAGES_BASE` is set, generated HTML references images at `{GITHUB_PAGES_BASE}/docs/pages/page_NNN.jpg`, so it works even when the HTML is served from a different location. Without that setting, it uses relative paths to `docs/pages/` for local preview. The JPG files are hosted by GitHub Pages rather than embedded in the HTML.
+When `GITHUB_PAGES_BASE` is set, generated HTML references images at `{GITHUB_PAGES_BASE}/docs/pages/{PAGES_SLUG}/page_NNN.jpg` (`PAGES_SLUG` is optional and empty by default), so it works even when the HTML is served from a different location. Without that setting, it uses relative paths to the image directory for local preview. The JPG files are hosted by GitHub Pages rather than embedded in the HTML.
+
+## Upload web app
+
+The Flask web app accepts a PDF, validates it, creates a timestamped flipbook named from the sanitized upload filename, and publishes it using the repository's configured Git credentials. Each upload gets its own output and `docs/pages/<timestamp>-<filename>-<id>/` asset directory, so new uploads don't overwrite previously published flipbooks. Before publishing, it requires a clean working tree and a branch tracking a remote with no unpushed local commits.
+
+Configure two different, random secrets in `.env` for `UPLOAD_TOKEN` and `FLASK_SECRET_KEY`. Generate each separately:
+
+```sh
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Set `GITHUB_PAGES_BASE` to the actual HTTPS root URL for this repository's GitHub Pages site, and make sure Git is configured with permission to push. The app binds to `127.0.0.1` by default and requires the upload token on every submission:
+
+```sh
+python run.py
+```
+
+Open `http://127.0.0.1:5000/` and enter the upload token with the PDF. For a production deployment, use a WSGI server such as Waitress behind an HTTPS reverse proxy; do not expose Flask's built-in development server to the internet. For example, with the virtual environment active:
+
+```sh
+waitress-serve --listen=127.0.0.1:8000 wsgi:app
+```
+
+Set `COOKIE_SECURE=true` when HTTPS is enabled.
+
+Uploads are limited to 20 MB, 200 pages, 20 megapixels per page, and 250 megapixels total. The app checks the `.pdf` extension, PDF signature and actual parseability, rejects encrypted PDFs and excessively large page dimensions, sanitizes filenames, applies CSRF protection, and serializes builds in the running process. The original upload is stored temporarily and removed after the build. The app does not execute uploaded content; it renders pages to JPG and only publishes those images and the generated HTML.
+
+The Flask code follows an application-factory layout: `app/` contains the factory, routes, upload service, templates, and static assets; `run.py` starts the local development server and `wsgi.py` exposes the app to a production WSGI server.

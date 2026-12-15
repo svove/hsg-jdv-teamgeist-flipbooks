@@ -1,3 +1,5 @@
 pymupdf  # PyMuPDF
 pyperclip  # For clipboard operations
 python-dotenv  # For loading environment variables from .env
+Flask
+waitress

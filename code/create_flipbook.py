@@ -15,6 +15,7 @@ PDF_FILE = os.getenv("PDF_FILE", "teamgeist.pdf")
 REPO_DIR = os.getenv("REPO_DIR")
 BOOK_SLUG = os.getenv("BOOK_SLUG", "output/latest")
 GITHUB_PAGES_BASE = os.getenv("GITHUB_PAGES_BASE")
+PAGES_SLUG = os.getenv("PAGES_SLUG", "")
 DPI = int(os.getenv("DPI", "110"))  # Defaults to 110 if not set
 
 _worker_doc = None
@@ -34,18 +35,21 @@ def render_page(idx):
     pix.save(os.path.join(_worker_pages_dir, f"page_{idx+1:03d}.jpg"), "jpeg", jpg_quality=78)
 
 
-def build_flipbook(publish=False):
+def build_flipbook(publish=False, copy_widget=True):
     if not REPO_DIR:
         raise ValueError("REPO_DIR must be set in the environment or .env file")
 
     repo_dir = Path(REPO_DIR).resolve()
     pdf_path = repo_dir / "pdf" / PDF_FILE
     target_dir = (repo_dir / BOOK_SLUG).resolve()
-    pages_dir = (repo_dir / "docs" / "pages").resolve()
+    pages_root = (repo_dir / "docs" / "pages").resolve()
+    pages_dir = (pages_root / PAGES_SLUG).resolve() if PAGES_SLUG else pages_root
     if target_dir == repo_dir or repo_dir not in target_dir.parents:
         raise ValueError("BOOK_SLUG must point to a subdirectory inside REPO_DIR")
+    if pages_dir != pages_root and pages_root not in pages_dir.parents:
+        raise ValueError("PAGES_SLUG must point to a subdirectory inside docs/pages")
     if target_dir == pages_dir or target_dir in pages_dir.parents or pages_dir in target_dir.parents:
-        raise ValueError("BOOK_SLUG must not overlap docs/pages")
+        raise ValueError("BOOK_SLUG must not overlap the generated page image directory")
     if not pdf_path.is_file():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
     if publish and not GITHUB_PAGES_BASE:
@@ -75,7 +79,7 @@ def build_flipbook(publish=False):
 
     # 2. Generate index.html with valid CDN URL & fast image loading
     image_base = (
-        f"{GITHUB_PAGES_BASE.rstrip('/')}/docs/pages"
+        f"{GITHUB_PAGES_BASE.rstrip('/')}/{pages_dir.relative_to(repo_dir).as_posix()}"
         if GITHUB_PAGES_BASE
         else Path(os.path.relpath(pages_dir, target_dir)).as_posix()
     )
@@ -162,7 +166,18 @@ def build_flipbook(publish=False):
             check=True,
         )
         subprocess.run(
-            ["git", "-C", str(repo_dir), "commit", "-m", f"Update flipbook: {BOOK_SLUG}"],
+            [
+                "git",
+                "-C",
+                str(repo_dir),
+                "commit",
+                "--only",
+                "-m",
+                f"Update flipbook: {BOOK_SLUG}",
+                "--",
+                str(target_dir.relative_to(repo_dir)),
+                str(pages_dir.relative_to(repo_dir)),
+            ],
             check=True,
         )
         subprocess.run(["git", "-C", str(repo_dir), "push"], check=True)
@@ -173,12 +188,17 @@ def build_flipbook(publish=False):
   <iframe src="{live_url}" style="width: 100%; height: 100%; border: none;" allowfullscreen></iframe>
 </div>"""
 
-        pyperclip.copy(jimdo_widget)
-        print("\nSUCCESS! Jimdo widget HTML copied to your clipboard:\n")
+        if copy_widget:
+            pyperclip.copy(jimdo_widget)
+            print("\nSUCCESS! Jimdo widget HTML copied to your clipboard:\n")
+        else:
+            print("\nSUCCESS! Jimdo widget HTML:\n")
         print(jimdo_widget)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build the interactive Teamgeist flipbook")
     parser.add_argument("--publish", action="store_true", help="commit and push the generated flipbook")
-    build_flipbook(publish=parser.parse_args().publish)
+    parser.add_argument("--no-clipboard", action="store_true", help="do not copy the publish snippet")
+    args = parser.parse_args()
+    build_flipbook(publish=args.publish, copy_widget=not args.no_clipboard)
