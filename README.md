@@ -93,3 +93,13 @@ Set `COOKIE_SECURE=true` when HTTPS is enabled.
 Uploads are limited to 20 MB, 200 pages, 20 megapixels per page, and 250 megapixels total. The app checks the `.pdf` extension, PDF signature and actual parseability, rejects encrypted PDFs and excessively large page dimensions, sanitizes filenames, applies CSRF protection, and serializes builds in the running process. The original upload is stored temporarily and removed after the build. The app does not execute uploaded content; it renders pages to JPG and only publishes those images and the generated HTML.
 
 The Flask code follows an application-factory layout: `app/` contains the factory, routes, upload service, templates, and static assets; `run.py` starts the local development server and `wsgi.py` exposes the app to a production WSGI server.
+
+## Docker image
+
+The `Dockerfile` builds a production image using Waitress, listening on container port `9876`. The GitHub Actions workflow builds and pushes `ghcr.io/svove/hsg-jdv-teamgeist-flipbooks` for `linux/amd64` and `linux/arm64` when changes are pushed to `main` or a `v*` version tag. It also supports manual runs from the Actions tab. It authenticates with the repository's `GITHUB_TOKEN`; no registry password needs to be stored in the repository.
+
+The first push creates the GHCR package as private by default. Confirm that its visibility is **Private** in the package settings. The `main` and `latest` tags track the default branch, version tags are published as matching image tags, and each build also gets a short-SHA tag.
+
+On the home server, authenticate to `ghcr.io` with a GitHub token that has `read:packages`, then pull the `:latest` image and publish container port `9876`. The application still needs its `UPLOAD_TOKEN`, `FLASK_SECRET_KEY`, and `GITHUB_PAGES_BASE` settings at runtime. To publish uploaded flipbooks, provide a writable Git checkout as a persistent mount at `/data/repo` (the default `REPO_DIR`) and create its ignored `pdf/` staging directory. That checkout must track the publishing remote and have a configured Git identity. Run the container as the checkout owner's UID/GID so Git accepts the checkout and generated files retain the right ownership. Mount a GitHub deploy key at `/run/secrets/github_deploy_key` and the server's SSH `known_hosts` file at `/etc/ssh/ssh_known_hosts`; neither credential is included in the image. Keep the checkout and generated output persistent across container replacements.
+
+Use an HTTPS reverse proxy for public access and set `COOKIE_SECURE=true` in the runtime environment. Do not expose the app directly over public, unencrypted HTTP.

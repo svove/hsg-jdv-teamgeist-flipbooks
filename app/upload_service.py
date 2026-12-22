@@ -12,8 +12,9 @@ from pathlib import Path
 import pymupdf
 from werkzeug.utils import secure_filename
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-BUILD_SCRIPT = REPO_ROOT / "code" / "create_flipbook.py"
+APP_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(os.getenv("REPO_DIR", APP_ROOT)).resolve()
+BUILD_SCRIPT = APP_ROOT / "code" / "create_flipbook.py"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
 MAX_PDF_PAGES = 200
